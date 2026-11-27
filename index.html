@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flappy Dosa</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="stage-wrap">
+    <h1 class="sr-only">Flappy Dosa</h1>
+    <canvas id="game-canvas" aria-label="Flappy Dosa game canvas" tabindex="0"></canvas>
+  </main>
+
+  <nav class="navbar" aria-label="Primary navigation">
+    <div class="navbar__brand">
+      <span class="navbar__badge" aria-hidden="true">FD</span>
+      <span class="navbar__title">Flappy Dosa</span>
+    </div>
+    <div class="navbar__links">
+      <button type="button" class="nav-btn" id="btn-restart">Restart</button>
+      <button type="button" class="nav-btn" id="btn-leaderboard">Leaderboard</button>
+      <button type="button" class="nav-btn" id="btn-howto">How to Play</button>
+      <button type="button" class="nav-btn nav-btn--icon" id="btn-mute" aria-pressed="false" aria-label="Toggle sound">
+        <span id="mute-label">Sound: On</span>
+      </button>
+    </div>
+  </nav>
+
+  <dialog id="leaderboard-dialog" closedby="any" aria-labelledby="lb-title">
+    <div class="dialog-card">
+      <header class="dialog-header">
+        <h1 id="lb-title">Local Leaderboard</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="icon-close" aria-label="Close leaderboard">&times;</button>
+        </form>
+      </header>
+      <div class="dialog-body">
+        <div class="stats-grid" id="stats-grid"></div>
+        <div class="ghost-toggle-row">
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-ghost" checked>
+            <span>Race against Personal Best Ghost</span>
+          </label>
+        </div>
+        <h2 class="section-heading">Top Local Runs</h2>
+        <ol class="score-list" id="score-list"></ol>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn-secondary" id="btn-clear-scores">Reset Local Data</button>
+        <form method="dialog">
+          <button type="submit" value="done" class="btn-primary" autofocus>Close</button>
+        </form>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="howto-dialog" closedby="any" aria-labelledby="howto-title">
+    <div class="dialog-card">
+      <header class="dialog-header">
+        <h1 id="howto-title">How to Play &amp; Physics</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="icon-close" aria-label="Close help">&times;</button>
+        </form>
+      </header>
+      <div class="dialog-body">
+        <ul class="help-list">
+          <li><strong>Flap:</strong> Press <kbd>Space</kbd>, <kbd>ArrowUp</kbd>, or click / tap anywhere on the sky.</li>
+          <li><strong>Pause:</strong> Press <kbd>P</kbd> during flight.</li>
+          <li><strong>Restart:</strong> Press <kbd>Space</kbd>, <kbd>Enter</kbd>, or click <em>PLAY AGAIN</em> on Game Over.</li>
+          <li><strong>Medals:</strong> 10+ Bronze, 20+ Silver, 30+ Gold, 40+ Platinum.</li>
+        </ul>
+        <h2 class="section-heading">Engine Specs</h2>
+        <p class="spec-note">
+          Runs a deterministic <strong>120 Hz</strong> Q12.20 fixed-point physics loop
+          (<code>gravity = 5.0</code>, <code>flap = 1.4</code>, <code>fallCap = 2.2</code>,
+          <code>speed = 0.6</code>, <code>pipeGap = 0.47</code>) with a 64-bit SplitMix64 PRNG.
+          Zero network calls, zero ads, and automatic Personal Best Ghost replay saved in <code>localStorage</code>.
+        </p>
+      </div>
+      <footer class="dialog-footer">
+        <form method="dialog">
+          <button type="submit" value="done" class="btn-primary" autofocus>Got It</button>
+        </form>
+      </footer>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

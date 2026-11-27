@@ -1,0 +1,34 @@
+{
+  "pole1": {
+    "sheet": "./assets/pole1_sheet.webp",
+    "frameWidth": 67,
+    "frameHeight": 400,
+    "cols": 10,
+    "rows": 10,
+    "frameCount": 91,
+    "fps": 15,
+    "origCrop": [
+      156,
+      21,
+      272,
+      711
+    ],
+    "fileBytes": 628942
+  },
+  "pole2": {
+    "sheet": "./assets/pole2_sheet.webp",
+    "frameWidth": 84,
+    "frameHeight": 400,
+    "cols": 10,
+    "rows": 10,
+    "frameCount": 91,
+    "fps": 15,
+    "origCrop": [
+      140,
+      18,
+      284,
+      704
+    ],
+    "fileBytes": 776094
+  }
+}
