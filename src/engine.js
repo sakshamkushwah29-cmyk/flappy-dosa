@@ -15,7 +15,7 @@ export const WORLD_H = 2.56;
 export const WORLD_TOP = WORLD_H / 2; // 1.28
 export const MAX_FRAME_W = WORLD_H * (3 / 4); // 1.92
 export const LOWEST_HEIGHT = -0.975;
-export const BIRD_RADIUS = 0.068;
+export const BIRD_RADIUS = 0.080;
 export const GRAVITY = 5.0;
 export const FLAP_VELOCITY = 1.4;
 export const FALL_CAP = 2.2;
@@ -263,7 +263,7 @@ export class FlappyGame {
     }
     if (this.currentState === 'getready') {
       this.groundScroll = (this.groundScroll + SCROLL_SPEED * dt) % 0.16;
-      this.cityScroll = (this.cityScroll + SCROLL_SPEED * 0.18 * dt) % 0.96;
+      this.cityScroll += SCROLL_SPEED * 0.24 * dt;
       const bob = Math.sin(performance.now() * 0.006) * 0.035;
       this.birdY = Math.round((0.2 + bob) * WN);
       this.prevBirdY = this.birdY;
@@ -289,7 +289,7 @@ export class FlappyGame {
       this.wingFrame = (this.wingFrame + 1) % 3;
     }
     this.groundScroll = (this.groundScroll + SCROLL_SPEED * DT) % 0.16;
-    this.cityScroll = (this.cityScroll + SCROLL_SPEED * 0.18 * DT) % 0.96;
+    this.cityScroll += SCROLL_SPEED * 0.24 * DT;
 
     // Bird physics (Q12.20 fixed-point)
     this.prevBirdY = this.birdY;
@@ -561,24 +561,29 @@ export class FlappyGame {
     const horizonY = worldToScreenY(LOWEST_HEIGHT);
     const bg = this.sprites.bg;
     if (bg && bg.complete && bg.naturalWidth > 0) {
-      const targetAspect = frameW / horizonY;
-      const imgAspect = bg.naturalWidth / bg.naturalHeight;
-      let srcX = 0;
-      let srcY = 0;
-      let srcW = bg.naturalWidth;
-      let srcH = bg.naturalHeight;
-
-      if (imgAspect > targetAspect) {
-        srcW = bg.naturalHeight * targetAspect;
-        srcX = (bg.naturalWidth - srcW) / 2;
-      } else {
-        srcH = bg.naturalWidth / targetAspect;
-        srcY = (bg.naturalHeight - srcH) * 0.55;
-      }
+      const tileW = horizonY * (bg.naturalWidth / bg.naturalHeight);
+      const period = tileW * 2;
+      const scrollPx = (this.cityScroll * scale) % period;
 
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(frameX, 0, frameW, horizonY);
+      ctx.clip();
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(bg, srcX, srcY, srcW, srcH, frameX, 0, frameW, horizonY);
+
+      let tileIdx = 0;
+      for (let x = frameX - scrollPx; x < frameX + frameW; x += tileW) {
+        if (tileIdx % 2 === 0) {
+          ctx.drawImage(bg, x, 0, tileW + 0.5, horizonY);
+        } else {
+          ctx.save();
+          ctx.translate(x + tileW + 0.5, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(bg, 0, 0, tileW + 0.5, horizonY);
+          ctx.restore();
+        }
+        tileIdx += 1;
+      }
       ctx.restore();
     }
   }
@@ -689,7 +694,7 @@ export class FlappyGame {
 
   #drawBird(ctx, cx, cy, rot, scale, isGhost) {
     const sprite = this.sprites.dosa;
-    const size = BIRD_RADIUS * 2.1 * scale;
+    const size = BIRD_RADIUS * 2.15 * scale;
 
     ctx.save();
     ctx.translate(cx, cy);
