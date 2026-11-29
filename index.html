@@ -4,11 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Flappy Dosa</title>
+  <link rel="preload" as="image" href="./assets/bg-podipoint.webp?v=2">
+  <link rel="preload" as="image" href="./assets/dosa.webp">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <main class="stage-wrap">
     <h1 class="sr-only">Flappy Dosa</h1>
+    <div class="boot-loader" id="boot-loader" role="status" aria-live="polite">
+      <div class="boot-loader__spinner" aria-hidden="true"></div>
+      <span>Loading Flappy Dosa…</span>
+    </div>
     <canvas id="game-canvas" aria-label="Flappy Dosa game canvas" tabindex="0"></canvas>
   </main>
 

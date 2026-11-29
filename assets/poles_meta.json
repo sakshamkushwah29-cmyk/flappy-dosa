@@ -1,34 +1,30 @@
 {
   "pole1": {
     "sheet": "./assets/pole1_sheet.webp",
-    "frameWidth": 67,
-    "frameHeight": 400,
+    "frameWidth": 47,
+    "frameHeight": 260,
     "cols": 10,
-    "rows": 10,
-    "frameCount": 91,
-    "fps": 15,
-    "origCrop": [
-      156,
-      21,
-      272,
-      711
+    "rows": 6,
+    "frameCount": 60,
+    "fps": 10,
+    "sheetSize": [
+      470,
+      1560
     ],
-    "fileBytes": 628942
+    "fileBytes": 207132
   },
   "pole2": {
     "sheet": "./assets/pole2_sheet.webp",
-    "frameWidth": 84,
-    "frameHeight": 400,
+    "frameWidth": 55,
+    "frameHeight": 260,
     "cols": 10,
-    "rows": 10,
-    "frameCount": 91,
-    "fps": 15,
-    "origCrop": [
-      140,
-      18,
-      284,
-      704
+    "rows": 6,
+    "frameCount": 60,
+    "fps": 10,
+    "sheetSize": [
+      550,
+      1560
     ],
-    "fileBytes": 776094
+    "fileBytes": 239446
   }
 }

@@ -2,6 +2,7 @@ import { SoundEngine } from './audio.js';
 import { FlappyGame } from './engine.js';
 
 const canvas = document.getElementById('game-canvas');
+const bootLoader = document.getElementById('boot-loader');
 const btnRestart = document.getElementById('btn-restart');
 const btnLeaderboard = document.getElementById('btn-leaderboard');
 const btnHowto = document.getElementById('btn-howto');
@@ -76,8 +77,14 @@ const game = new FlappyGame(canvas, sound, () => {
   if (leaderboardDialog.open) renderLeaderboard();
 });
 
+let assetsReady = false;
+
 renderMuteState();
-game.start();
+game.sprites.ready.then(() => {
+  assetsReady = true;
+  if (bootLoader) bootLoader.hidden = true;
+  game.start();
+});
 
 // Fallback for browsers without <dialog closedby="any"> light-dismiss support (e.g. Safari)
 if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -105,12 +112,14 @@ for (const dialog of [leaderboardDialog, howtoDialog]) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  if (!assetsReady) return;
   if (e.button !== 0 && e.pointerType === 'mouse') return;
   e.preventDefault();
   game.handleCanvasClick(e.clientX, e.clientY);
 });
 
 window.addEventListener('keydown', (e) => {
+  if (!assetsReady) return;
   if (leaderboardDialog.open || howtoDialog.open) return;
 
   if (e.code === 'Space' || e.code === 'ArrowUp') {

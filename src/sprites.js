@@ -1,6 +1,6 @@
 /**
- * Asset loader for the transparent Dosa sprite and animated transparent pole sprite sheets,
- * including per-row alpha silhouette extraction for pixel-accurate edge collision.
+ * Asset loader for the transparent Dosa sprite, Podi Point backdrop,
+ * Super Chutney collectibles, and animated pole sprite sheets.
  */
 
 export const MASK_ROWS = 100;
@@ -10,6 +10,7 @@ function extractRowBounds(img, frameWidth, frameHeight, cols, frameCount) {
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
   ctx.drawImage(img, 0, 0);
 
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -53,20 +54,34 @@ function extractRowBounds(img, frameWidth, frameHeight, cols, frameCount) {
   return bounds;
 }
 
+function loadImage(src) {
+  const img = new Image();
+  const promise = new Promise((resolve) => {
+    const done = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+    };
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', () => resolve(), { once: true });
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) {
+      done();
+    }
+  });
+  return { img, promise };
+}
+
 export function createSprites() {
-  const dosa = new Image();
-  dosa.src = './assets/dosa.png';
-
-  const bg = new Image();
-  bg.src = './assets/bg-podipoint.webp?v=2';
-
-  const chutneyWhite = new Image();
-  chutneyWhite.src = './assets/chutney-white.png';
-  const chutneyRed = new Image();
-  chutneyRed.src = './assets/chutney-red.png';
+  const dosaRes = loadImage('./assets/dosa.webp');
+  const bgRes = loadImage('./assets/bg-podipoint.webp?v=2');
+  const chutneyWhiteRes = loadImage('./assets/chutney-white.webp');
+  const chutneyRedRes = loadImage('./assets/chutney-red.webp');
 
   const makeSheet = (src, frameWidth, frameHeight, cols, frameCount, fps) => {
-    const img = new Image();
+    const { img, promise } = loadImage(src);
     const sheet = {
       img,
       frameWidth,
@@ -76,22 +91,38 @@ export function createSprites() {
       fps,
       rowBounds: null,
     };
-    img.addEventListener('load', () => {
-      sheet.rowBounds = extractRowBounds(img, frameWidth, frameHeight, cols, frameCount);
+    const readyPromise = promise.then(() => {
+      if (img.naturalWidth > 0) {
+        try {
+          sheet.rowBounds = extractRowBounds(img, frameWidth, frameHeight, cols, frameCount);
+        } catch {
+          sheet.rowBounds = null;
+        }
+      }
     });
-    img.src = src;
-    return sheet;
+    return { sheet, readyPromise };
   };
 
-  const poles = [
-    makeSheet('./assets/pole1_sheet.webp', 67, 400, 10, 91, 15),
-    makeSheet('./assets/pole2_sheet.webp', 84, 400, 10, 91, 15),
-  ];
+  const pole1 = makeSheet('./assets/pole1_sheet.webp?v=2', 47, 260, 10, 60, 10);
+  const pole2 = makeSheet('./assets/pole2_sheet.webp?v=2', 55, 260, 10, 60, 10);
+
+  const ready = Promise.race([
+    Promise.allSettled([
+      dosaRes.promise,
+      bgRes.promise,
+      chutneyWhiteRes.promise,
+      chutneyRedRes.promise,
+      pole1.readyPromise,
+      pole2.readyPromise,
+    ]),
+    new Promise((resolve) => setTimeout(resolve, 8000)),
+  ]);
 
   return {
-    bg,
-    dosa,
-    poles,
-    chutneys: [chutneyWhite, chutneyRed],
+    bg: bgRes.img,
+    dosa: dosaRes.img,
+    poles: [pole1.sheet, pole2.sheet],
+    chutneys: [chutneyWhiteRes.img, chutneyRedRes.img],
+    ready,
   };
 }
