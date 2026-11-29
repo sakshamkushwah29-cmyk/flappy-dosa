@@ -19,7 +19,10 @@ export const BIRD_RADIUS = 0.080;
 export const GRAVITY = 5.0;
 export const FLAP_VELOCITY = 1.4;
 export const FALL_CAP = 2.2;
-export const SCROLL_SPEED = 0.6;
+export const SCROLL_SPEED = 0.45;
+export const SPEED_STEP_INTERVAL = 15;
+export const SPEED_INCREMENT = 0.03;
+export const MAX_SCROLL_SPEED = 0.78;
 export const PIPE_START_X = 1.2;
 export const PIPE_END_X = -1.2;
 export const FIRST_PIPE_STEPS = 180; // 1.5s at 120 Hz
@@ -36,7 +39,6 @@ export const CHUTNEY_RADIUS = 0.072;
 const FP_GRAVITY_STEP = Math.trunc(Math.round(GRAVITY * WN) / HZ);
 const FP_FLAP_VEL = Math.round(FLAP_VELOCITY * WN);
 const FP_FALL_CAP = -Math.round(FALL_CAP * WN);
-const FP_SPEED_STEP = Math.trunc(Math.round(SCROLL_SPEED * WN) / HZ);
 const FP_RADIUS = Math.round(BIRD_RADIUS * WN);
 const FP_LOWEST = Math.round(LOWEST_HEIGHT * WN);
 const FP_PIPE_HALF_W = Math.round(PIPE_HALF_WIDTH * WN);
@@ -188,6 +190,9 @@ export class FlappyGame {
 
     this.pipes = [];
     this.pipeCounter = 0;
+    this.pipesPassed = 0;
+    this.currentSpeed = SCROLL_SPEED;
+    this.fpSpeedStep = Math.trunc(Math.round(this.currentSpeed * WN) / HZ);
     this.pipeSpawnCountdown = FIRST_PIPE_STEPS;
     this.popups = [];
 
@@ -274,8 +279,8 @@ export class FlappyGame {
       this.wingTimer = 0;
       this.wingFrame = (this.wingFrame + 1) % 3;
     }
-    this.groundScroll = (this.groundScroll + SCROLL_SPEED * DT) % 0.16;
-    this.cityScroll += SCROLL_SPEED * 0.24 * DT;
+    this.groundScroll = (this.groundScroll + this.currentSpeed * DT) % 0.16;
+    this.cityScroll += this.currentSpeed * 0.24 * DT;
 
     // Bird physics (Q12.20 fixed-point)
     this.prevBirdY = this.birdY;
@@ -295,9 +300,19 @@ export class FlappyGame {
       this.birdRot += (target - this.birdRot) * 0.12;
     }
 
-    // Pipe spawning & movement
-    this.pipeSpawnCountdown -= 1;
-    if (this.pipeSpawnCountdown <= 0) {
+    // Pipe spawning & movement (distance-based so spacing stays constant as speed scales)
+    let shouldSpawn = false;
+    if (this.pipes.length === 0) {
+      this.pipeSpawnCountdown -= 1;
+      if (this.pipeSpawnCountdown <= 0) shouldSpawn = true;
+    } else {
+      const lastPipe = this.pipes[this.pipes.length - 1];
+      if (lastPipe.x <= FP_PIPE_START_X - FP_PIPE_SPACING) {
+        shouldSpawn = true;
+      }
+    }
+
+    if (shouldSpawn) {
       const gapCenterY = this.prng.range(PIPE_MIN_Y, PIPE_MAX_Y);
       const pipeNumber = this.pipeCounter + 1;
       const hasChutney = pipeNumber % CHUTNEY_INTERVAL === 0;
@@ -318,18 +333,33 @@ export class FlappyGame {
           : null,
       });
       this.pipeCounter += 1;
-      this.pipeSpawnCountdown = Math.round(PIPE_SPACING / SCROLL_SPEED * HZ);
     }
 
     for (const pipe of this.pipes) {
       pipe.prevX = pipe.x;
-      pipe.x -= FP_SPEED_STEP;
+      pipe.x -= this.fpSpeedStep;
 
       if (!pipe.passed && pipe.x <= 0) {
         pipe.passed = true;
+        this.pipesPassed += 1;
         this.score += 1;
         document.title = `Flappy Dosa — ${this.score}`;
         this.sound.play('score');
+
+        if (this.pipesPassed % SPEED_STEP_INTERVAL === 0) {
+          const nextSpeed = Math.min(MAX_SCROLL_SPEED, +(this.currentSpeed + SPEED_INCREMENT).toFixed(4));
+          if (nextSpeed > this.currentSpeed) {
+            this.currentSpeed = nextSpeed;
+            this.fpSpeedStep = Math.trunc(Math.round(this.currentSpeed * WN) / HZ);
+            this.popups.push({
+              x: 0,
+              y: 0.72,
+              text: 'SPEED UP!',
+              life: 1.0,
+              maxLife: 1.0,
+            });
+          }
+        }
       }
     }
 
