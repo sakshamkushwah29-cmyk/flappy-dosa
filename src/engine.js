@@ -28,7 +28,7 @@ export const PIPE_GAP = 0.47;
 export const PIPE_MIN_Y = -0.2;
 export const PIPE_MAX_Y = 0.8;
 export const PIPE_HALF_WIDTH = 0.095; // fallback half-width before mask loads
-export const CHUTNEY_INTERVAL = 7;
+export const CHUTNEY_INTERVAL = 5;
 export const CHUTNEY_BONUS = 5;
 export const CHUTNEY_RADIUS = 0.072;
 
