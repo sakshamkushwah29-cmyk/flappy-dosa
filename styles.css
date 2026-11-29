@@ -233,22 +233,6 @@ dialog::backdrop {
   color: #fde047;
 }
 
-.ghost-toggle-row {
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-}
-
-.toggle-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
 .section-heading {
   margin: 0 0 8px;
   font-size: 0.85rem;

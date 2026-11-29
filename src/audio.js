@@ -51,6 +51,12 @@ export class SoundEngine {
         this.#tone('square', 784, 784, now, 0.07, 0.35);
         this.#tone('square', 1046.5, 1046.5, now + 0.065, 0.14, 0.35);
         break;
+      case 'super':
+        this.#tone('triangle', 523.25, 523.25, now, 0.07, 0.45);
+        this.#tone('triangle', 659.25, 659.25, now + 0.06, 0.07, 0.45);
+        this.#tone('triangle', 783.99, 783.99, now + 0.12, 0.07, 0.45);
+        this.#tone('triangle', 1046.5, 1046.5, now + 0.18, 0.18, 0.5);
+        break;
       case 'hit':
         this.#noiseBurst(now, 0.12, 0.7);
         this.#tone('sawtooth', 180, 65, now, 0.14, 0.6);

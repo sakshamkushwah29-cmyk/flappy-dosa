@@ -8,7 +8,6 @@ const btnHowto = document.getElementById('btn-howto');
 const btnMute = document.getElementById('btn-mute');
 const muteLabel = document.getElementById('mute-label');
 const btnClearScores = document.getElementById('btn-clear-scores');
-const toggleGhost = document.getElementById('toggle-ghost');
 const leaderboardDialog = document.getElementById('leaderboard-dialog');
 const howtoDialog = document.getElementById('howto-dialog');
 const statsGrid = document.getElementById('stats-grid');
@@ -23,7 +22,6 @@ function renderMuteState() {
 
 function renderLeaderboard() {
   const stats = game.getStats();
-  toggleGhost.checked = stats.ghostEnabled;
 
   statsGrid.innerHTML = '';
   const items = [
@@ -150,10 +148,6 @@ btnMute.addEventListener('click', () => {
   sound.toggleMute();
   renderMuteState();
   canvas.focus();
-});
-
-toggleGhost.addEventListener('change', () => {
-  game.setGhostEnabled(toggleGhost.checked);
 });
 
 btnClearScores.addEventListener('click', () => {

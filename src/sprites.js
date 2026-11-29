@@ -60,6 +60,11 @@ export function createSprites() {
   const bg = new Image();
   bg.src = './assets/bg-podipoint.webp?v=2';
 
+  const chutneyWhite = new Image();
+  chutneyWhite.src = './assets/chutney-white.png';
+  const chutneyRed = new Image();
+  chutneyRed.src = './assets/chutney-red.png';
+
   const makeSheet = (src, frameWidth, frameHeight, cols, frameCount, fps) => {
     const img = new Image();
     const sheet = {
@@ -87,5 +92,6 @@ export function createSprites() {
     bg,
     dosa,
     poles,
+    chutneys: [chutneyWhite, chutneyRed],
   };
 }

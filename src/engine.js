@@ -28,6 +28,9 @@ export const PIPE_GAP = 0.47;
 export const PIPE_MIN_Y = -0.2;
 export const PIPE_MAX_Y = 0.8;
 export const PIPE_HALF_WIDTH = 0.095; // fallback half-width before mask loads
+export const CHUTNEY_INTERVAL = 7;
+export const CHUTNEY_BONUS = 5;
+export const CHUTNEY_RADIUS = 0.072;
 
 // Pre-scaled Q12.20 fixed-point per-step values
 const FP_GRAVITY_STEP = Math.trunc(Math.round(GRAVITY * WN) / HZ);
@@ -48,9 +51,9 @@ const STORAGE_KEYS = {
   dailyDate: 'flappy_dailyDate',
   runsLifetime: 'flappy_runsLifetime',
   topScores: 'flappy_localTopScores',
-  bestGhost: 'flappy_bestGhost',
-  ghostEnabled: 'flappy_ghostEnabled',
 };
+
+const LEGACY_REPLAY_KEYS = ['flappy_bestGhost', 'flappy_ghostEnabled'];
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -99,7 +102,9 @@ export class FlappyGame {
     // Play-again button bounds in CSS pixels for pointer hit-test
     this.playAgainRect = null;
 
-    this.ghostEnabled = localStorage.getItem(STORAGE_KEYS.ghostEnabled) !== '0';
+    for (const k of LEGACY_REPLAY_KEYS) {
+      localStorage.removeItem(k);
+    }
 
     this.resetToGetReady(false);
   }
@@ -152,20 +157,16 @@ export class FlappyGame {
       dailyBest,
       runsLifetime: readInt(STORAGE_KEYS.runsLifetime, 0),
       topScores: readJson(STORAGE_KEYS.topScores, []),
-      ghostEnabled: this.ghostEnabled,
     };
-  }
-
-  setGhostEnabled(enabled) {
-    this.ghostEnabled = Boolean(enabled);
-    localStorage.setItem(STORAGE_KEYS.ghostEnabled, this.ghostEnabled ? '1' : '0');
   }
 
   clearLocalData() {
     for (const k of Object.values(STORAGE_KEYS)) {
       localStorage.removeItem(k);
     }
-    this.bestGhost = null;
+    for (const k of LEGACY_REPLAY_KEYS) {
+      localStorage.removeItem(k);
+    }
     this.onStateChange();
   }
 
@@ -188,21 +189,7 @@ export class FlappyGame {
     this.pipes = [];
     this.pipeCounter = 0;
     this.pipeSpawnCountdown = FIRST_PIPE_STEPS;
-    this.flapSteps = [];
-
-    // Load best ghost if present
-    this.bestGhost = readJson(STORAGE_KEYS.bestGhost, null);
-    this.ghostState = this.bestGhost
-      ? {
-          active: true,
-          y: Math.round(0.2 * WN),
-          prevY: Math.round(0.2 * WN),
-          vy: 0,
-          rot: 0,
-          flapIdx: 0,
-          flapSet: new Set(this.bestGhost.flapSteps || []),
-        }
-      : null;
+    this.popups = [];
 
     document.title = 'Flappy Dosa';
     if (playSwoosh) this.sound.play('swoosh');
@@ -223,7 +210,6 @@ export class FlappyGame {
       this.onStateChange();
     }
     this.birdVy = FP_FLAP_VEL;
-    this.flapSteps.push(this.stepIndex);
     this.sound.play('flap');
   }
 
@@ -309,32 +295,27 @@ export class FlappyGame {
       this.birdRot += (target - this.birdRot) * 0.12;
     }
 
-    // Ghost simulation (if enabled and stored)
-    if (this.ghostEnabled && this.ghostState?.active) {
-      const g = this.ghostState;
-      g.prevY = g.y;
-      if (g.flapSet.has(this.stepIndex - 1)) {
-        g.vy = FP_FLAP_VEL;
-      }
-      g.vy -= FP_GRAVITY_STEP;
-      if (g.vy < FP_FALL_CAP) g.vy = FP_FALL_CAP;
-      g.y += Math.trunc(g.vy / HZ);
-      if (g.y - FP_RADIUS <= FP_LOWEST) {
-        g.active = false;
-      }
-      g.rot = g.vy > 0 ? Math.PI / 8 : Math.max(-Math.PI / 2, Math.PI / 8 + (g.vy / WN) * 0.5);
-    }
-
     // Pipe spawning & movement
     this.pipeSpawnCountdown -= 1;
     if (this.pipeSpawnCountdown <= 0) {
       const gapCenterY = this.prng.range(PIPE_MIN_Y, PIPE_MAX_Y);
+      const pipeNumber = this.pipeCounter + 1;
+      const hasChutney = pipeNumber % CHUTNEY_INTERVAL === 0;
+      const chutneyVariant = Math.floor(pipeNumber / CHUTNEY_INTERVAL - 1) % 2;
+
       this.pipes.push({
         x: FP_PIPE_START_X,
         prevX: FP_PIPE_START_X,
         gapY: Math.round(gapCenterY * WN),
         variant: this.pipeCounter % 2,
         passed: false,
+        chutney: hasChutney
+          ? {
+              collected: false,
+              variant: chutneyVariant,
+              phase: pipeNumber,
+            }
+          : null,
       });
       this.pipeCounter += 1;
       this.pipeSpawnCountdown = Math.round(PIPE_SPACING / SCROLL_SPEED * HZ);
@@ -354,7 +335,14 @@ export class FlappyGame {
 
     this.pipes = this.pipes.filter((p) => p.x >= FP_PIPE_END_X);
 
-    // Collision detection: ground + pixel-edge silhouette collision against character poles
+    // Update floating score popups
+    for (const p of this.popups) {
+      p.y += 0.35 * DT;
+      p.life -= DT;
+    }
+    this.popups = this.popups.filter((p) => p.life > 0);
+
+    // Collision detection: ground + chutney pickup + pixel-edge pole collision
     if (this.birdY - FP_RADIUS < FP_LOWEST) {
       this.birdY = FP_LOWEST + FP_RADIUS;
       this.triggerGameOver(false);
@@ -367,6 +355,25 @@ export class FlappyGame {
     for (const pipe of this.pipes) {
       const pipeXw = pipe.x / WN;
       const gapCenter = pipe.gapY / WN;
+
+      // Check Super Chutney (+5) pickup inside the gap
+      if (pipe.chutney && !pipe.chutney.collected) {
+        const cy = gapCenter + Math.sin(this.stepIndex * 0.06 + pipe.chutney.phase) * 0.045;
+        const hitDist = BIRD_RADIUS + CHUTNEY_RADIUS;
+        if (pipeXw * pipeXw + (birdYw - cy) * (birdYw - cy) <= hitDist * hitDist) {
+          pipe.chutney.collected = true;
+          this.score += CHUTNEY_BONUS;
+          document.title = `Flappy Dosa — ${this.score}`;
+          this.sound.play('super');
+          this.popups.push({
+            x: pipeXw,
+            y: cy + 0.08,
+            text: `+${CHUTNEY_BONUS} CHUTNEY!`,
+            life: 0.9,
+            maxLife: 0.9,
+          });
+        }
+      }
       const switched = pipe.variant === 0;
       const topSheet = switched ? this.sprites.poles[1] : this.sprites.poles[0];
       const botSheet = switched ? this.sprites.poles[0] : this.sprites.poles[1];
@@ -464,14 +471,6 @@ export class FlappyGame {
     if (this.score > prevBest) {
       this.isNewBest = true;
       localStorage.setItem(STORAGE_KEYS.bestScore, String(this.score));
-      localStorage.setItem(
-        STORAGE_KEYS.bestGhost,
-        JSON.stringify({
-          score: this.score,
-          seed: this.seed,
-          flapSteps: this.flapSteps,
-        }),
-      );
     }
 
     const list = readJson(STORAGE_KEYS.topScores, []);
@@ -532,20 +531,14 @@ export class FlappyGame {
 
     this.#drawBackground(ctx, frameX, frameW, cssH, scale, worldToScreenY);
     this.#drawPipes(ctx, alpha, scale, cssH, worldToScreenX, worldToScreenY);
+    this.#drawChutneys(ctx, alpha, scale, worldToScreenX, worldToScreenY);
     this.#drawGround(ctx, frameX, frameW, cssH, scale, worldToScreenY);
 
-    // Ghost bird (previous Personal Best)
-    if (this.ghostEnabled && this.ghostState?.active && this.currentState === 'play') {
-      const gy = (this.ghostState.prevY + (this.ghostState.y - this.ghostState.prevY) * alpha) / WN;
-      ctx.save();
-      ctx.globalAlpha = 0.38;
-      this.#drawBird(ctx, worldToScreenX(0), worldToScreenY(gy), this.ghostState.rot, scale, true);
-      ctx.restore();
-    }
-
-    // Player bird
+    // Player dosa
     const by = (this.prevBirdY + (this.birdY - this.prevBirdY) * alpha) / WN;
-    this.#drawBird(ctx, worldToScreenX(0), worldToScreenY(by), this.birdRot, scale, false);
+    this.#drawBird(ctx, worldToScreenX(0), worldToScreenY(by), this.birdRot, scale);
+
+    this.#drawPopups(ctx, scale, worldToScreenX, worldToScreenY);
 
     // Hit flash
     if (this.flashTimer > 0) {
@@ -692,7 +685,67 @@ export class FlappyGame {
     ctx.stroke();
   }
 
-  #drawBird(ctx, cx, cy, rot, scale, isGhost) {
+  #drawChutneys(ctx, alpha, scale, worldToScreenX, worldToScreenY) {
+    const size = CHUTNEY_RADIUS * 2.15 * scale;
+    const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.1;
+
+    for (const pipe of this.pipes) {
+      if (!pipe.chutney || pipe.chutney.collected) continue;
+
+      const px = (pipe.prevX + (pipe.x - pipe.prevX) * alpha) / WN;
+      const gapCenter = pipe.gapY / WN;
+      const py = gapCenter + Math.sin(this.stepIndex * 0.06 + pipe.chutney.phase) * 0.045;
+      const cx = worldToScreenX(px);
+      const cy = worldToScreenY(py);
+
+      ctx.save();
+      // Golden glow ring behind the +5 chutney
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.42)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, (size * 0.68) * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      const sprite = this.sprites.chutneys?.[pipe.chutney.variant];
+      if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sprite, cx - size / 2, cy - size / 2, size, size);
+      } else {
+        ctx.fillStyle = pipe.chutney.variant === 0 ? '#fef3c7' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx, cy, CHUTNEY_RADIUS * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      this.#drawOutlinedText(
+        ctx,
+        `+${CHUTNEY_BONUS}`,
+        cx,
+        cy - size * 0.58,
+        Math.max(12, Math.round(0.055 * scale)),
+        '#fde047',
+      );
+      ctx.restore();
+    }
+  }
+
+  #drawPopups(ctx, scale, worldToScreenX, worldToScreenY) {
+    for (const p of this.popups) {
+      const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      this.#drawOutlinedText(
+        ctx,
+        p.text,
+        worldToScreenX(p.x),
+        worldToScreenY(p.y),
+        Math.max(15, Math.round(0.075 * scale)),
+        '#fde047',
+      );
+      ctx.restore();
+    }
+  }
+
+  #drawBird(ctx, cx, cy, rot, scale) {
     const sprite = this.sprites.dosa;
     const size = BIRD_RADIUS * 2.15 * scale;
 
@@ -703,7 +756,7 @@ export class FlappyGame {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
     } else {
-      ctx.fillStyle = isGhost ? '#fde047' : '#f59e0b';
+      ctx.fillStyle = '#f59e0b';
       ctx.beginPath();
       ctx.arc(0, 0, BIRD_RADIUS * scale, 0, Math.PI * 2);
       ctx.fill();
